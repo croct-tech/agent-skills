@@ -1,20 +1,27 @@
-# Set up the report findings in Croct
+# Set up a Croct Audit report in Croct
 
-Turn the report's segments and components into a CLI template, then apply it with `croct use`.
-The template creates audiences, components, slots, and draft experiences (with optional
+Turn the Croct Audit report (from the prompt the user pasted) into a CLI template: its
+audiences become audiences, the elements its strategies change become components and slots, and
+its messages become the content of draft experiences. Then apply it with `croct use`. The
+template creates audiences, components, slots, and draft experiences (with optional
 experiments) in the user's workspace. Nothing is published.
+
+The audit's changes are made one at a time. For each change, add only that change's audience,
+component, slot, and experience to the same template and run it again: `create-resource`
+reuses resources that already exist with the same ID and definition, so earlier ones aren't
+duplicated.
 
 ## 1. Confirm the plan
 
 Ask in one message, with the report's choices preselected:
 
-| Ask                                              | Default                                                                                                                         |
-|--------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| Which segments become audiences and experiences? | The first strategy's segment only                                                                                               |
-| Which components become slots?                   | The 3 components in the report                                                                                                  |
-| Which experiences get an A/B experiment?         | The first strategy's experience only                                                                                            |
-| Goal ID per experiment                           | Ask. Suggest one that matches the site's main conversion (`demo-request`, `sign-up`, `purchase`) and say the code must track it |
-| Workspace locale(s)                              | Check the website's main language                                                                                               |
+| Ask                                               | Default                                                                                                                         |
+|---------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| Which audiences become audiences and experiences? | The current change's audience only                                                                                              |
+| Which page elements become slots?                 | The element the current change touches                                                                                          |
+| Which experiences get an A/B experiment?          | Only the change the report names as the test to run first                                                                       |
+| Goal ID per experiment                            | Ask. Suggest one that matches the site's main conversion (`demo-request`, `sign-up`, `purchase`) and say the code must track it |
+| Workspace locale(s)                               | Check the website's main language                                                                                               |
 
 Then check the preconditions:
 
@@ -31,11 +38,11 @@ Then check the preconditions:
 
 | Report item          | Resource                                            | ID rule                                                                         |
 |----------------------|-----------------------------------------------------|---------------------------------------------------------------------------------|
-| Segment              | `audiences.<id>` with `name` and CQL `criteria`     | Kebab-case of the segment (`linkedin-hr-campaign`)                              |
-| Component            | `components.<id>` with a schema                     | Kebab-case of the kind (`hero-section`, `cta`, `content-cards`, `testimonials`) |
+| Audience             | `audiences.<id>` with `name` and CQL `criteria`     | Kebab-case of the audience (`linkedin-hr-campaign`)                              |
+| Element changed      | `components.<id>` with a schema                     | Kebab-case of the kind (`hero-section`, `cta`, `content-cards`, `testimonials`) |
 | Component on a page  | `slots.<id>` with `component` and default `content` | Page + kind (`home-hero`, `pricing-cards`)                                      |
-| Segment × components | One `experiences[]` entry, `"draft": true`          | Name: the segment label                                                         |
-| A/B test             | `experiment` inside that experience                 | Name: what changes ("Home hero headline for HR")                                |
+| Audience × messages  | One `experiences[]` entry, `"draft": true`          | Name: the audience label                                                        |
+| Test to run first    | `experiment` inside that experience                 | Name: what changes ("Home hero headline for HR")                                |
 
 `create-resource` reuses a resource that already exists with the same ID and definition, so
 reruns don't duplicate it. Capture created IDs through `result` when later actions need them,
@@ -43,22 +50,23 @@ because they may differ from the template's.
 
 ### Audiences
 
-Build each audience from the evidence. Write and check the CQL with the `croct-cql` skill.
+Build each audience from how the report says to spot it. Write and check the CQL with the `croct-cql` skill.
 
-| Segment kind                | Criteria pattern                                                      | Use the values from                                                    |
+| Audience kind               | Criteria pattern                                                      | Use the values from                                                    |
 |-----------------------------|-----------------------------------------------------------------------|------------------------------------------------------------------------|
-| Paid campaign (any network) | `campaign's source is "linkedin" and campaign's name matches "hr"`    | `utm_*` values recorded from ad destinations                           |
+| Paid campaign (any network) | `campaign's source is "linkedin" and campaign's name matches "hr"`    | `utm_*` values from the ads' destination URLs                          |
 | Paid search term            | `campaign's source is "google" and campaign's name matches "payroll"` | `utm_campaign` value                                                   |
 | ABM account                 | `campaign's source is "linkedin" and campaign's name matches "acme"`  | ABM campaign names                                                     |
 | Firmographic                | `user's industry is "Financial Services"`                             | Requires a firmographics integration (see `croct-integrate-platforms`) |
 | Location                    | `location's city's name is "New York"`                                | Regional pages, hreflang, ad targeting                                 |
-| Interest                    | `user's interests include "manufacturing"`                            | Industry, persona, or use-case URLs from the crawl                     |
+| Interest                    | `user's interests include "manufacturing"`                            | Industry, persona, or use-case pages on the site                       |
 | Landing page                | `session's landingPage matches "pricing"`                             | Campaign landing page paths                                            |
 | New or returning            | `user is not returning` / `user is returning`                         | Any site                                                               |
 | Customers                   | `user's stats' orders > 0 or user's activities include "login"`       | Requires those events to be tracked                                    |
 | Leads                       | `user's type is "lead"`                                               | Requires those events to be tracked                                    |
 
-- Use the UTM values the site actually uses. Guessed values match nobody.
+- Use the UTM values the site actually uses. Guessed values match nobody. If the report doesn't
+  show them, ask the user for the campaign names or open the ads' destination URLs.
 - Do not use event-based audiences since it is only available in the Scale plan.
 - When an audience needs events or integrations the site doesn't send yet, keep it and list the
   missing tracking in the final summary.
@@ -75,8 +83,8 @@ Keep schemas small: the attributes the personalized content changes, nothing mor
 - Do not create more than 3 components in total (this is the limit of the free plan)
 - Repeated items: `{"type": "list", "items": {"type": "structure", "attributes": {...}}, "itemLabel": "Card"}`.
 
-Slot default content = the component's current text from step 9 of the audit, so the slot
-renders today's site until an experience changes it.
+Slot default content = the element's current text on the live page (open it to copy the text),
+so the slot renders today's site until an experience changes it.
 
 ## 3. Write the files
 
@@ -271,14 +279,14 @@ using the site's real wording and links. Never invent metrics, customers, or quo
    prompts, ask the user to run the same command themselves (in Claude Code:
    `! npx croct@latest use ./croct-audit/<slug>/template.json5`).
 
-| Error                            | Do                                                                                    |
-|----------------------------------|---------------------------------------------------------------------------------------|
-| Not logged in or session expired | Ask the user to run `croct login`, then retry                                         |
-| No project or workspace          | Ask whether to run `croct init` in the site's repo, then retry                        |
-| Locale doesn't exist             | Change the locale keys to the workspace's locale, or ask the user to add the locale   |
-| Quota or plan limit              | Drop the lowest-priority segments or slots and retry; tell the user what was left out |
-| Invalid CQL                      | Fix it with the `croct-cql` skill                                                     |
-| Schema or content mismatch       | Make the content match its schema attribute by attribute                              |
+| Error                            | Do                                                                                     |
+|----------------------------------|----------------------------------------------------------------------------------------|
+| Not logged in or session expired | Ask the user to run `croct login`, then retry                                          |
+| No project or workspace          | Ask whether to run `croct init` in the site's repo, then retry                         |
+| Locale doesn't exist             | Change the locale keys to the workspace's locale, or ask the user to add the locale    |
+| Quota or plan limit              | Drop the lowest-priority audiences or slots and retry; tell the user what was left out |
+| Invalid CQL                      | Fix it with the `croct-cql` skill                                                      |
+| Schema or content mismatch       | Make the content match its schema attribute by attribute                               |
 
 Add `--debug` to see details when an error is unclear.
 
@@ -295,6 +303,7 @@ Tell the user what was created, then the remaining steps:
 
 ## Sources
 
+- https://audit.croct.com/llms.txt
 - https://docs.croct.com/reference/cli/templates/actions/create-resource.md
 - https://docs.croct.com/reference/cli/templates/actions.md
 - https://docs.croct.com/reference/cli/commands/use.md

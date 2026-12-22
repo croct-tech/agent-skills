@@ -32,7 +32,7 @@ Load the one skill that matches the task, then add others only when the task cro
 | Plan experiences and experiments, feature flags, redirect tests, playbooks, read analytics                                                                                    | `croct-personalize-and-test` |
 | Call Croct HTTP APIs directly (content, evaluation, event tracking, data export), API keys, tokens                                                                            | `croct-use-api`              |
 | Integrate with Storyblok, Sanity, Strapi, Shopify, VTEX, GTM, Clarity, HubSpot, firmographics providers, or migrate from Mutiny, Ninetailed                                   | `croct-integrate-platforms`  |
-| Audit a website for personalization opportunities, write a report, then set up its audiences, slots, and draft experiences                                                    | `croct-audit-website`        |
+| Audit a website with the free Croct Audit (audit.croct.com), then set up its audiences, slots, and draft experiences                                                          | `croct-audit-website`        |
 
 ## Default path for "add Croct to my project"
 
